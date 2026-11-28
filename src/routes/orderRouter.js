@@ -100,6 +100,7 @@ orderRouter.post(
   '/',
   authRouter.authenticateToken,
   asyncHandler(async (req, res) => {
+    const pizzaOrderStart = Date.now();
     const orderReq = req.body;
     const order = await DB.addDinerOrder(req.user, orderReq);
     const orderInfo = { diner: { id: req.user.id, name: req.user.name, email: req.user.email }, order };
@@ -111,10 +112,10 @@ orderRouter.post(
     const j = await r.json();
     logger.factoryLogger(orderInfo, j);
     if (r.ok) {
-      metrics.pizzaPurchase('success', res, order);
+      metrics.pizzaPurchase('success', res, order, pizzaOrderStart);
       res.send({ order, followLinkToEndChaos: j.reportUrl, jwt: j.jwt });
     } else {
-      metrics.pizzaPurchase('failure', res, order);
+      metrics.pizzaPurchase('failure', res, order, pizzaOrderStart);
       res.status(500).send({ message: 'Failed to fulfill order at factory', followLinkToEndChaos: j.reportUrl });
 
     }

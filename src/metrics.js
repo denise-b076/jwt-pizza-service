@@ -67,8 +67,7 @@ function getMemoryUsagePercentage() {
     return Number(memoryUsage.toFixed(2));
 }
 
-function pizzaPurchase(status, res, order) {
-    const start = Date.now();
+function pizzaPurchase(status, res, order, start) {
     res.once('finish', () => {
         pizzaLatencyTotal += Date.now() - start;
         pizzaLatencyCount += 1;
