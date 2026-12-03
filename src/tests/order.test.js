@@ -24,6 +24,7 @@ let testUser;
 let testUserAuthToken;
 let testFranchise;
 let testStore;
+let testMenuItem;
 
 beforeAll(() => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
@@ -80,6 +81,7 @@ async function addMenuItem() {
             price: addItemReqBody.price
         })
     ]));
+    testMenuItem = addItemRes.body.find((item) => item.title === addItemReqBody.title);
 }
 
 test('get menu', async () => {
@@ -95,9 +97,7 @@ async function createOrder() {
         franchiseId: testFranchise.body.id,  
         storeId: testStore.body.id, 
         items: [{
-            menuId: 1,
-            description: 'Veggie',
-            price: 0.05
+            menuId: testMenuItem.id,
         }]
     };
     const createOrderRes = await request(app)
@@ -109,13 +109,49 @@ async function createOrder() {
         order: {
             franchiseId: testFranchise.body.id,
             storeId: testStore.body.id,
-            items: createOrderReqBody.items,
+            items: [{
+                menuId: testMenuItem.id,
+                description: testMenuItem.title,
+                price: testMenuItem.price,
+            }],
         }
     });
     expect(createOrderRes.body.jwt).toMatch(/^[a-zA-Z0-9\-_]*\.[a-zA-Z0-9\-_]*\.[a-zA-Z0-9\-_]*$/);
 
     return createOrderRes;
 }
+
+test('rejects client-supplied order item attributes', async () => {
+    const response = await request(app)
+        .post('/api/order')
+        .set('Authorization', `Bearer ${testUserAuthToken}`)
+        .send({
+            franchiseId: testFranchise.body.id,
+            storeId: testStore.body.id,
+            items: [{
+                menuId: testMenuItem.id,
+                description: 'Forged item',
+                price: 0.00000001,
+            }],
+        });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('invalid order request');
+});
+
+test('rejects a store that does not belong to the requested franchise', async () => {
+    const response = await request(app)
+        .post('/api/order')
+        .set('Authorization', `Bearer ${testUserAuthToken}`)
+        .send({
+            franchiseId: testFranchise.body.id + 1,
+            storeId: testStore.body.id,
+            items: [{ menuId: testMenuItem.id }],
+        });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('store does not belong to franchise');
+});
 
 test('get a users orders', async () => {
     const createOrderRes = await createOrder();

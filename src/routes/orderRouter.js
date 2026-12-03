@@ -38,8 +38,8 @@ orderRouter.docs = [
     path: '/api/order',
     requiresAuth: true,
     description: 'Create a order for the authenticated user',
-    example: `curl -X POST localhost:3000/api/order -H 'Content-Type: application/json' -d '{"franchiseId": 1, "storeId":1, "items":[{ "menuId": 1, "description": "Veggie", "price": 0.05 }]}'  -H 'Authorization: Bearer tttttt'`,
-    response: { order: { franchiseId: 1, storeId: 1, items: [{ menuId: 1, description: 'Veggie', price: 0.05 }], id: 1 }, jwt: '1111111111' },
+    example: `curl -X POST localhost:3000/api/order -H 'Content-Type: application/json' -d '{"franchiseId": 1, "storeId":1, "items":[{ "menuId": 1 }]}'  -H 'Authorization: Bearer tttttt'`,
+    response: { order: { franchiseId: 1, storeId: 1, items: [{ menuId: 1, description: 'Veggie', price: 0.0038 }], id: 1 }, jwt: '1111111111' },
   },
 ];
 
@@ -95,14 +95,37 @@ orderRouter.get(
   })
 );
 
+function hasOnlyKeys(value, allowedKeys) {
+  return value !== null
+    && typeof value === 'object'
+    && !Array.isArray(value)
+    && Object.keys(value).every((key) => allowedKeys.includes(key));
+}
+
+function isValidOrderRequest(order) {
+  return hasOnlyKeys(order, ['franchiseId', 'storeId', 'items'])
+    && Number.isSafeInteger(order.franchiseId)
+    && order.franchiseId > 0
+    && Number.isSafeInteger(order.storeId)
+    && order.storeId > 0
+    && Array.isArray(order.items)
+    && order.items.length > 0
+    && order.items.every((item) => hasOnlyKeys(item, ['menuId'])
+      && Number.isSafeInteger(item.menuId)
+      && item.menuId > 0);
+}
+
 // createOrder
 orderRouter.post(
   '/',
   authRouter.authenticateToken,
   asyncHandler(async (req, res) => {
+    if (!isValidOrderRequest(req.body)) {
+      throw new StatusCodeError('invalid order request', 400);
+    }
+
     const pizzaOrderStart = Date.now();
-    const orderReq = req.body;
-    const order = await DB.addDinerOrder(req.user, orderReq);
+    const order = await DB.addDinerOrder(req.user, req.body);
     const orderInfo = { diner: { id: req.user.id, name: req.user.name, email: req.user.email }, order };
     const r = await fetch(`${config.factory.url}/api/order`, {
       method: 'POST',
