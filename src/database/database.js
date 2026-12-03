@@ -111,24 +111,47 @@ class DB {
   }
 
   async updateUser(userId, name, email, password) {
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      throw new StatusCodeError('invalid user ID', 400);
+    }
+
     const connection = await this.getConnection();
     try {
-      const params = [];
+      const assignments = [];
+      const values = [];
+
       if (password) {
-        const hashedPassword = await bcrypt.hash(password, 10);
-        params.push(`password='${hashedPassword}'`);
+        assignments.push('password = ?');
+        values.push(await bcrypt.hash(password, 10));
       }
       if (email) {
-        params.push(`email='${email}'`);
+        assignments.push('email = ?');
+        values.push(email);
       }
       if (name) {
-        params.push(`name='${name}'`);
+        assignments.push('name = ?');
+        values.push(name);
       }
-      if (params.length > 0) {
-        const query = `UPDATE user SET ${params.join(', ')} WHERE id=${userId}`;
-        await this.query(connection, query);
+
+      if (assignments.length > 0) {
+        values.push(userId);
+        await this.query(
+          connection,
+          `UPDATE user SET ${assignments.join(', ')} WHERE id = ?`,
+          values
+        );
       }
-      return this.getUser(email, password);
+
+      const users = await this.query(
+        connection,
+        'SELECT email FROM user WHERE id = ?',
+        [userId]
+      );
+      if (users.length === 0) {
+        throw new StatusCodeError('unknown user', 404);
+      }
+
+      return this.getUser(users[0].email);
     } finally {
       connection.end();
     }
