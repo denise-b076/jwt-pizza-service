@@ -117,6 +117,27 @@ async function createStore() {
 
 test('delete a franchise', deleteFranchise);
 
+test('non-admin cannot delete a franchise and receives no stack trace', async () => {
+    const franchise = await createFranchise();
+    const user = await DB.addUser({
+        name: randomName(),
+        email: `${randomName()}@diner.com`,
+        password: 'password',
+        roles: [{ role: Role.Diner }],
+    });
+    const loginRes = await request(app).put('/api/auth').send({
+        email: user.email,
+        password: 'password',
+    });
+
+    const deleteFranchiseRes = await request(app)
+        .delete(`/api/franchise/${franchise.id}`)
+        .set('Authorization', `Bearer ${loginRes.body.token}`);
+
+    expect(deleteFranchiseRes.status).toBe(403);
+    expect(deleteFranchiseRes.body).toEqual({ message: 'unable to delete a franchise' });
+});
+
 async function deleteFranchise() {
     const franchise = await createFranchise();
     const franchiseID = franchise.id;
